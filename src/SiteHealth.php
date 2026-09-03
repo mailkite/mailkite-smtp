@@ -7,7 +7,7 @@
 
 namespace MailKite\Smtp;
 
-use MailKite\Smtp\Log\LogTable;
+use MailKite\Smtp\Log\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -78,9 +78,9 @@ final class SiteHealth {
 	 * @return array<string, mixed>
 	 */
 	public function test_failures(): array {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, health check.
-		$failed = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'failed' AND created_at >= %s", LogTable::name(), gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ) );
+		// Site mail only — a personal mailbox failure is not the site's Site Health story,
+		// and this screen must not surface counts drawn from someone's private mail.
+		$failed = Store::site_failed_since( gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) );
 		$good   = 0 === $failed;
 
 		return [

@@ -7,7 +7,7 @@
 
 namespace MailKite\Smtp\Admin;
 
-use MailKite\Smtp\Log\LogTable;
+use MailKite\Smtp\Log\Store;
 use MailKite\Smtp\Options;
 use WP_Error;
 use WP_REST_Request;
@@ -27,20 +27,18 @@ final class Rest {
 	 * Register routes on rest_api_init.
 	 */
 	public function register_routes(): void {
-		$permission = static fn(): bool => current_user_can( 'manage_options' );
-
 		register_rest_route(
 			self::NS,
 			'/settings',
 			[
 				[
 					'methods'             => 'GET',
-					'permission_callback' => $permission,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'callback'            => [ $this, 'get_settings' ],
 				],
 				[
 					'methods'             => 'POST',
-					'permission_callback' => $permission,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'callback'            => [ $this, 'save_settings' ],
 				],
 			]
@@ -51,7 +49,7 @@ final class Rest {
 			'/test',
 			[
 				'methods'             => 'POST',
-				'permission_callback' => $permission,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				'callback'            => [ $this, 'send_test' ],
 				'args'                => [
 					'to' => [
@@ -69,7 +67,7 @@ final class Rest {
 			'/logs',
 			[
 				'methods'             => 'GET',
-				'permission_callback' => $permission,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				'callback'            => [ $this, 'get_logs' ],
 			]
 		);
@@ -121,13 +119,15 @@ final class Rest {
 	}
 
 	/**
-	 * GET /logs — latest 100, no bodies.
+	 * GET /logs — the latest 100 site messages, no bodies.
+	 *
+	 * The manage_options capability is the right gate for the site's own mail log, but it is not
+	 * consent to read someone's personal mailbox. Rows the Mailboxes add-on owns carry an
+	 * owner_user_id, and Store::site_messages() excludes them in the query — the same
+	 * restriction the admin screen and the CSV export go through. This route reads through
+	 * the store rather than issuing its own SELECT precisely so it cannot drift from that.
 	 */
 	public function get_logs(): WP_REST_Response {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, admin read.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created_at, mail_to, subject, mailer, status, error, redacted FROM %i ORDER BY id DESC LIMIT 100', LogTable::name() ) );
-
-		return rest_ensure_response( $rows );
+		return rest_ensure_response( Store::site_messages( 100 ) );
 	}
 }

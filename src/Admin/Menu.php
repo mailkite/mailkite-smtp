@@ -7,7 +7,7 @@
 
 namespace MailKite\Smtp\Admin;
 
-use MailKite\Smtp\Log\LogTable;
+use MailKite\Smtp\Log\Store;
 use MailKite\Smtp\Options;
 
 defined( 'ABSPATH' ) || exit;
@@ -37,6 +37,26 @@ final class Menu {
 		add_action( 'admin_post_mailkite_smtp_export_settings', [ $this, 'handle_export_settings' ] );
 		add_action( 'admin_post_mailkite_smtp_import_settings', [ $this, 'handle_import_settings' ] );
 		add_action( 'admin_post_mailkite_smtp_health_check', [ $this, 'handle_health_check' ] );
+		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+	}
+
+	/**
+	 * Enqueue the admin JS only on our settings screen.
+	 *
+	 * @param string $hook_suffix Current admin page hook.
+	 */
+	public function enqueue_assets( string $hook_suffix ): void {
+		if ( 'toplevel_page_' . self::SLUG !== $hook_suffix ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'mailkite-smtp-admin',
+			plugins_url( 'assets/js/admin.js', \MailKite\Smtp\PLUGIN_FILE ),
+			[],
+			\MailKite\Smtp\VERSION,
+			true
+		);
 	}
 
 	/**
@@ -88,38 +108,46 @@ final class Menu {
 	public function handle_save(): void {
 		$this->guard( 'mailkite_smtp_save' );
 
+		// Every field is sanitized here, at the point of input, with the function that
+		// suits its type. Options::sanitize() then validates the values a second time
+		// against per-field allowlists before anything is stored.
 		$fields = [
-			'inbound_hmac_secret',
-			'mailer',
-			'api_key',
-			'force_from_email',
-			'force_from_name',
-			'smtp_host',
-			'smtp_port',
-			'smtp_encryption',
-			'smtp_username',
-			'smtp_password',
-			'log_retention',
-			'alert_email',
-			'alert_webhook',
-			'sendgrid_key',
-			'brevo_key',
-			'mailgun_key',
-			'mailgun_domain',
-			'mailgun_region',
-			'track_opens',
-			'track_clicks',
+			'inbound_hmac_secret' => 'secret',
+			'mailer'              => 'key',
+			'api_key'             => 'secret',
+			'force_from_email'    => 'email',
+			'force_from_name'     => 'text',
+			'smtp_host'           => 'text',
+			'smtp_port'           => 'int',
+			'smtp_encryption'     => 'key',
+			'smtp_username'       => 'text',
+			'smtp_password'       => 'secret',
+			'log_retention'       => 'int',
+			'alert_email'         => 'email',
+			'alert_webhook'       => 'url',
+			'sendgrid_key'        => 'secret',
+			'brevo_key'           => 'secret',
+			'mailgun_key'         => 'secret',
+			'mailgun_domain'      => 'text',
+			'mailgun_region'      => 'key',
+			'track_opens'         => 'key',
+			'track_clicks'        => 'key',
 		];
 		$input  = [];
-		foreach ( $fields as $field ) {
-			if ( ! isset( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- sanitized in Options::sanitize(). guard() ran current_user_can() + check_admin_referer() before any of this.
+		foreach ( $fields as $field => $type ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() ran current_user_can() + check_admin_referer() before any of this.
+			if ( ! isset( $_POST[ $field ] ) ) {
 				continue;
 			}
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- sanitized on the next line by self::clean(); nonce verified in guard().
+			$raw   = wp_unslash( $_POST[ $field ] );
+			$value = self::clean( is_scalar( $raw ) ? (string) $raw : '', $type );
+
 			$blank_keeps_saved = in_array( $field, [ 'api_key', 'smtp_password', 'sendgrid_key', 'brevo_key', 'mailgun_key', 'inbound_hmac_secret' ], true );
-			if ( $blank_keeps_saved && '' === $_POST[ $field ] ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() ran current_user_can() + check_admin_referer() before any of this.
+			if ( $blank_keeps_saved && '' === $value ) {
 				continue; // Empty secret field means "keep the stored one".
 			}
-			$input[ $field ] = wp_unslash( $_POST[ $field ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- sanitized in Options::sanitize(); guard() ran current_user_can() + check_admin_referer() before any of this.
+			$input[ $field ] = $value;
 		}
 		// Checkboxes are absent from POST when unchecked, so only apply the set
 		// belonging to the form that was actually submitted (settings vs. the
@@ -133,11 +161,15 @@ final class Menu {
 		foreach ( $bool_map[ $tab ] ?? $bool_map['settings'] as $bool_field ) {
 			$input[ $bool_field ] = isset( $_POST[ $bool_field ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() ran current_user_can() + check_admin_referer() before any of this.
 		}
-		if ( isset( $_POST['inbound_forward'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() ran current_user_can() + check_admin_referer() before any of this.
-			$input['inbound_forward'] = wp_unslash( $_POST['inbound_forward'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- sanitized in Options::sanitize(). guard() ran current_user_can() + check_admin_referer() before any of this.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in guard().
+		if ( isset( $_POST['inbound_forward'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- sanitized by sanitize_email() on this line; nonce verified in guard().
+			$input['inbound_forward'] = sanitize_email( (string) wp_unslash( $_POST['inbound_forward'] ) );
 		}
-		if ( isset( $_POST['routing_rules'] ) && is_array( $_POST['routing_rules'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- per-rule sanitize in Options::sanitize(). guard() ran current_user_can() + check_admin_referer() before any of this.
-			$input['routing_rules'] = array_values( wp_unslash( $_POST['routing_rules'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- sanitized in Options::sanitize(); guard() ran current_user_can() + check_admin_referer() before any of this.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in guard().
+		if ( isset( $_POST['routing_rules'] ) && is_array( $_POST['routing_rules'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- each rule is sanitized field-by-field in sanitize_rules(); nonce verified in guard().
+			$input['routing_rules'] = self::sanitize_rules( (array) wp_unslash( $_POST['routing_rules'] ) );
 		}
 
 		Options::update( $input );
@@ -206,9 +238,13 @@ final class Menu {
 	public function handle_import_settings(): void {
 		$this->guard( 'mailkite_smtp_import_settings' );
 
-		$json = isset( $_POST['settings_json'] ) ? wp_unslash( $_POST['settings_json'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- parsed as JSON, sanitized in Options::sanitize(). guard() ran current_user_can() + check_admin_referer() before any of this.
-		$data = json_decode( (string) $json, true );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- raw JSON text; every decoded value is sanitized by sanitize_deep() below. Nonce verified in guard().
+		$json = isset( $_POST['settings_json'] ) ? (string) wp_unslash( $_POST['settings_json'] ) : '';
+		$data = json_decode( $json, true );
 		if ( is_array( $data ) ) {
+			// json_decode() parses but does not sanitize — clean every decoded value
+			// before it goes anywhere near Options::update().
+			$data = self::sanitize_deep( $data );
 			unset( $data['api_key'], $data['smtp_password'], $data['sendgrid_key'], $data['brevo_key'], $data['mailgun_key'], $data['inbound_secret'], $data['inbound_hmac_secret'] );
 			Options::update( $data );
 			$this->redirect( 'settings', 'saved' );
@@ -259,9 +295,7 @@ final class Menu {
 	public function handle_export(): void {
 		$this->guard( 'mailkite_smtp_export' );
 
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, admin export.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT created_at, mail_to, from_addr, subject, mailer, direction, status, error FROM %i WHERE owner_user_id IS NULL ORDER BY id DESC', LogTable::name() ), ARRAY_A );
+		$rows = Store::site_export_rows();
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
@@ -325,6 +359,84 @@ final class Menu {
 		);
 
 		$this->redirect( 'log', $sent ? 'replied' : 'reply_failed' );
+	}
+
+	/**
+	 * Sanitize one submitted scalar with the function that suits its type.
+	 *
+	 * @param string $value Raw (already unslashed) value.
+	 * @param string $type  One of: secret, key, email, url, int, text.
+	 * @return string Sanitized value.
+	 */
+	private static function clean( string $value, string $type ): string {
+		switch ( $type ) {
+			case 'secret':
+				// API keys and passwords must keep their exact bytes — sanitize_text_field()
+				// would mangle a legitimate password. Strip control characters instead,
+				// which is what actually makes a credential unsafe to store or replay.
+				return trim( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', $value ) );
+			case 'key':
+				return sanitize_key( $value );
+			case 'email':
+				return sanitize_email( $value );
+			case 'url':
+				return esc_url_raw( $value );
+			case 'int':
+				return (string) absint( $value );
+			case 'text':
+			default:
+				return sanitize_text_field( $value );
+		}
+	}
+
+	/**
+	 * Sanitize the routing-rules repeater, field by field.
+	 *
+	 * Anything not matching the expected {field, match, mailer} shape is dropped;
+	 * Options::sanitize() then re-checks field and mailer against their allowlists.
+	 *
+	 * @param array<mixed> $rules Raw rows from $_POST.
+	 * @return array<int, array<string, string>> Clean rules.
+	 */
+	private static function sanitize_rules( array $rules ): array {
+		$clean = [];
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+			$clean[] = [
+				'field'  => sanitize_key( (string) ( $rule['field'] ?? '' ) ),
+				'match'  => sanitize_text_field( (string) ( $rule['match'] ?? '' ) ),
+				'mailer' => sanitize_key( (string) ( $rule['mailer'] ?? '' ) ),
+			];
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Recursively sanitize a decoded JSON structure.
+	 *
+	 * Keys become sanitize_key(); scalar values become sanitize_text_field(); nested
+	 * arrays recurse. Used on imported settings, since json_decode() does no cleaning.
+	 *
+	 * @param array<mixed> $data Decoded JSON.
+	 * @return array<string, mixed> Sanitized structure.
+	 */
+	private static function sanitize_deep( array $data ): array {
+		$clean = [];
+		foreach ( $data as $key => $value ) {
+			$key = sanitize_key( (string) $key );
+			if ( is_array( $value ) ) {
+				$clean[ $key ] = self::sanitize_deep( $value );
+			} elseif ( is_bool( $value ) || is_int( $value ) || is_float( $value ) ) {
+				$clean[ $key ] = $value;
+			} else {
+				$clean[ $key ] = sanitize_text_field( (string) $value );
+			}
+		}
+
+		return $clean;
 	}
 
 	/**
@@ -559,7 +671,7 @@ final class Menu {
 								<?php
 								printf(
 									/* translators: %s: link to MailKite dashboard. */
-									esc_html__( 'No account yet? Create one free at %s — a guided in-admin setup is coming in the next release.', 'mailkite-smtp' ),
+									esc_html__( 'No account yet? Create one free at %s.', 'mailkite-smtp' ),
 									'<a href="https://app.mailkite.dev/?ref=xmbf3bd0&amp;channel=wordpress-plugin&amp;utm_source=wp-plugin&amp;utm_medium=plugin" target="_blank" rel="noopener">app.mailkite.dev</a>'
 								);
 								?>
@@ -677,21 +789,6 @@ final class Menu {
 			</table>
 			</div>
 
-			<script>
-			( function () {
-				var radios = document.querySelectorAll( 'input[name="mailer"]' );
-				function sync() {
-					var picked = document.querySelector( 'input[name="mailer"]:checked' );
-					var mailer = picked ? picked.value : 'php';
-					document.querySelectorAll( '[data-mk-section]' ).forEach( function ( el ) {
-						el.style.display = el.getAttribute( 'data-mk-section' ) === mailer ? '' : 'none';
-					} );
-				}
-				radios.forEach( function ( r ) { r.addEventListener( 'change', sync ); } );
-				sync();
-			} )();
-			</script>
-
 			<h2><?php esc_html_e( 'From address', 'mailkite-smtp' ); ?></h2>
 			<table class="form-table" role="presentation">
 				<tr>
@@ -770,26 +867,6 @@ final class Menu {
 			</table>
 			<p><button type="button" class="button" id="mk-rule-add"><?php esc_html_e( 'Add rule', 'mailkite-smtp' ); ?></button>
 			<span class="description"><?php esc_html_e( 'Rules with an empty "contains" are ignored.', 'mailkite-smtp' ); ?></span></p>
-			<script>
-			( function () {
-				document.getElementById( 'mk-rule-add' ).addEventListener( 'click', function () {
-					var tbody = document.querySelector( '#mk-rules tbody' );
-					var row   = tbody.rows[ tbody.rows.length - 1 ].cloneNode( true );
-					var index = tbody.rows.length;
-					row.querySelectorAll( 'select,input' ).forEach( function ( el ) {
-						el.name = el.name.replace( /\[\d+\]/, '[' + index + ']' );
-						if ( 'text' === el.type ) { el.value = ''; }
-					} );
-					tbody.appendChild( row );
-				} );
-				document.getElementById( 'mk-rules' ).addEventListener( 'click', function ( e ) {
-					if ( e.target.classList.contains( 'mk-rule-del' ) ) {
-						var tbody = document.querySelector( '#mk-rules tbody' );
-						if ( tbody.rows.length > 1 ) { e.target.closest( 'tr' ).remove(); } else { e.target.closest( 'tr' ).querySelector( 'input[type=text]' ).value = ''; }
-					}
-				} );
-			} )();
-			</script>
 
 			<h2><?php esc_html_e( 'Email log', 'mailkite-smtp' ); ?></h2>
 			<table class="form-table" role="presentation">
@@ -913,7 +990,7 @@ final class Menu {
 
 			<div class="card" style="flex:1 1 300px;margin:0;padding:16px;max-width:none">
 				<h3 style="margin-top:0">1. <?php esc_html_e( 'Turn an email into a WordPress action', 'mailkite-smtp' ); ?></h3>
-				<p><?php esc_html_e( 'Every message that arrives fires a hook your plugins and theme can act on: open a support ticket, attach a customer’s reply to their WooCommerce order, post to a forum, or hand it to an AI agent. No other SMTP plugin can do this.', 'mailkite-smtp' ); ?></p>
+				<p><?php esc_html_e( 'Every message that arrives fires a hook your plugins and theme can act on: open a support ticket, attach a customer’s reply to their WooCommerce order, post to a forum, or hand it to an AI agent.', 'mailkite-smtp' ); ?></p>
 				<pre style="background:#f6f7f7;padding:12px;overflow:auto;font-size:12px">add_action( 'mailkite_smtp_inbound', function ( $message, $payload ) {
 	// $message: from, to, subject, text, html, attachments …
 	error_log( 'Email from ' . $message['from'] );
@@ -1202,19 +1279,7 @@ final class Menu {
 		// The rest of this conversation. thread_id is MailKite's resolved conversation
 		// root, so a reply we sent and the message it answers share one — both sides of
 		// the exchange show here, oldest first.
-		$thread = [];
-		if ( ! empty( $row->thread_id ) ) {
-			global $wpdb;
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, admin read.
-			$thread = (array) $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT id, created_at, mail_to, from_addr, subject, mailer, status FROM %i WHERE thread_id = %s AND id <> %d AND owner_user_id IS NULL ORDER BY id ASC LIMIT 50',
-					LogTable::name(),
-					(string) $row->thread_id,
-					(int) $row->id
-				)
-			);
-		}
+		$thread = Store::site_thread( (string) ( $row->thread_id ?? '' ), (int) $row->id );
 		if ( $thread ) :
 			?>
 			<h2><?php esc_html_e( 'Conversation', 'mailkite-smtp' ); ?></h2>

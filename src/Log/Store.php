@@ -148,26 +148,32 @@ final class Store {
 		global $wpdb;
 
 		// Ownership is part of the lookup, not a check after it — a wrong id simply
-		// finds nothing rather than leaking a row.
-		$sql = null === $user_id
-			? $wpdb->prepare(
-				'SELECT l.*, b.body_text, b.body_html FROM %i l LEFT JOIN %i b ON b.log_id = l.id
-				  WHERE l.id = %d AND l.owner_user_id IS NULL',
-				LogTable::name(),
-				LogTable::body_table(),
-				$id
-			)
-			: $wpdb->prepare(
-				'SELECT l.*, b.body_text, b.body_html FROM %i l LEFT JOIN %i b ON b.log_id = l.id
-				  WHERE l.id = %d AND l.owner_user_id = %d',
-				LogTable::name(),
-				LogTable::body_table(),
-				$id,
-				$user_id
+		// finds nothing rather than leaking a row. The two branches repeat the query
+		// so that prepare() sits inside the get_row() call rather than in a variable.
+		if ( null === $user_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom log table.
+			$row = $wpdb->get_row(
+				$wpdb->prepare(
+					'SELECT l.*, b.body_text, b.body_html FROM %i l LEFT JOIN %i b ON b.log_id = l.id
+					  WHERE l.id = %d AND l.owner_user_id IS NULL',
+					LogTable::name(),
+					LogTable::body_table(),
+					$id
+				)
 			);
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
-		$row = $wpdb->get_row( $sql );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom log table.
+			$row = $wpdb->get_row(
+				$wpdb->prepare(
+					'SELECT l.*, b.body_text, b.body_html FROM %i l LEFT JOIN %i b ON b.log_id = l.id
+					  WHERE l.id = %d AND l.owner_user_id = %d',
+					LogTable::name(),
+					LogTable::body_table(),
+					$id,
+					$user_id
+				)
+			);
+		}
 
 		return $row instanceof \stdClass ? $row : null;
 	}
@@ -221,5 +227,118 @@ final class Store {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table.
 		return (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE message_id = %s LIMIT 1', LogTable::name(), $message_id ) );
+	}
+
+	/**
+	 * Site mail for the CSV export — every site row, oldest last.
+	 *
+	 * Personal mailbox rows are excluded here, in the query, exactly as they are for
+	 * the on-screen log: an export must never widen what the screen would show.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function site_export_rows(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, admin export.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT created_at, mail_to, from_addr, subject, mailer, direction, status, error
+				   FROM %i WHERE owner_user_id IS NULL ORDER BY id DESC',
+				LogTable::name()
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * The rest of a site conversation, oldest first.
+	 *
+	 * @param string $thread_id  Conversation root.
+	 * @param int    $exclude_id The message already on screen.
+	 * @param int    $limit      Max rows.
+	 * @return array<int, object>
+	 */
+	public static function site_thread( string $thread_id, int $exclude_id, int $limit = 50 ): array {
+		if ( '' === $thread_id ) {
+			return [];
+		}
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, admin read.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, created_at, mail_to, from_addr, subject, mailer, status
+				   FROM %i WHERE thread_id = %s AND id <> %d AND owner_user_id IS NULL
+				  ORDER BY id ASC LIMIT %d',
+				LogTable::name(),
+				$thread_id,
+				$exclude_id,
+				$limit
+			)
+		);
+	}
+
+	/**
+	 * How many site sends failed since a timestamp.
+	 *
+	 * @param string $since UTC 'Y-m-d H:i:s'.
+	 */
+	public static function site_failed_since( string $since ): int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, health check.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM %i WHERE owner_user_id IS NULL AND status = 'failed' AND created_at >= %s",
+				LogTable::name(),
+				$since
+			)
+		);
+	}
+
+	/**
+	 * Sent / failed / received totals for site mail since a timestamp.
+	 *
+	 * @param string $since UTC 'Y-m-d H:i:s'.
+	 * @return object{sent: int|null, failed: int|null, received: int|null}|null
+	 */
+	public static function site_counts_since( string $since ): ?object {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, weekly aggregate.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed, SUM(mailer = 'inbound') AS received
+				   FROM %i WHERE owner_user_id IS NULL AND created_at >= %s",
+				LogTable::name(),
+				$since
+			)
+		);
+
+		return $row instanceof \stdClass ? $row : null;
+	}
+
+	/**
+	 * The most frequent site failure reasons since a timestamp.
+	 *
+	 * @param string $since UTC 'Y-m-d H:i:s'.
+	 * @param int    $limit Max reasons.
+	 * @return array<int, object>
+	 */
+	public static function site_top_errors( string $since, int $limit = 3 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, weekly aggregate.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT error, COUNT(*) AS n FROM %i
+				  WHERE owner_user_id IS NULL AND created_at >= %s AND status = 'failed' AND error IS NOT NULL
+				  GROUP BY error ORDER BY n DESC LIMIT %d",
+				LogTable::name(),
+				$since,
+				$limit
+			)
+		);
 	}
 }

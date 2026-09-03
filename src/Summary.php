@@ -7,7 +7,7 @@
 
 namespace MailKite\Smtp;
 
-use MailKite\Smtp\Log\LogTable;
+use MailKite\Smtp\Log\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,13 +25,12 @@ final class Summary {
 			return;
 		}
 
-		global $wpdb;
 		$since = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, weekly aggregate.
-		$counts = $wpdb->get_row( $wpdb->prepare( "SELECT SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed, SUM(mailer = 'inbound') AS received FROM %i WHERE created_at >= %s", LogTable::name(), $since ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, weekly aggregate.
-		$errors = $wpdb->get_results( $wpdb->prepare( "SELECT error, COUNT(*) AS n FROM %i WHERE created_at >= %s AND status = 'failed' AND error IS NOT NULL GROUP BY error ORDER BY n DESC LIMIT 3", LogTable::name(), $since ) );
+		// This digest is emailed to the site admin, so it counts site mail only. Personal
+		// mailbox rows are excluded by the store, not filtered out afterwards.
+		$counts = Store::site_counts_since( $since );
+		$errors = Store::site_top_errors( $since, 3 );
 
 		$lines   = [];
 		$lines[] = sprintf(

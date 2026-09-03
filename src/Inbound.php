@@ -35,9 +35,13 @@ final class Inbound {
 			'/inbound',
 			[
 				'methods'             => 'POST',
-				// Public by design: this is a webhook endpoint authenticated by the
-				// constant-time token check in the callback, not by a WP user.
-				'permission_callback' => '__return_true',
+				// This is a machine-to-machine webhook: the caller is MailKite's server,
+				// never a logged-in WordPress user, so there is no capability to test.
+				// authorize() is the permission check — it verifies the per-site secret
+				// token in constant time and, when a signing secret is configured, the
+				// HMAC-SHA256 signature of the request body. A request that fails either
+				// is rejected before receive() ever runs.
+				'permission_callback' => [ $this, 'authorize' ],
 				'callback'            => [ $this, 'receive' ],
 			]
 		);
@@ -215,12 +219,16 @@ final class Inbound {
 	}
 
 	/**
-	 * Webhook callback.
+	 * Permission check for the inbound webhook route.
+	 *
+	 * The caller is MailKite's server rather than a WordPress user, so authorisation
+	 * is the per-site secret token (constant-time compare) plus, when configured, an
+	 * HMAC-SHA256 signature over the request body.
 	 *
 	 * @param WP_REST_Request $request Incoming webhook.
-	 * @return WP_REST_Response|WP_Error
+	 * @return true|WP_Error True when authenticated, WP_Error (403) otherwise.
 	 */
-	public function receive( WP_REST_Request $request ) {
+	public function authorize( WP_REST_Request $request ) {
 		$secret = (string) Options::get( 'inbound_secret' );
 		$token  = (string) $request->get_param( 'token' );
 
@@ -237,6 +245,17 @@ final class Inbound {
 			return new WP_Error( 'bad_signature', 'Invalid or stale signature.', [ 'status' => 403 ] );
 		}
 
+		return true;
+	}
+
+	/**
+	 * Handle a verified inbound webhook. Authentication already happened in
+	 * authorize(); an unauthenticated request never reaches this method.
+	 *
+	 * @param WP_REST_Request $request Verified webhook request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function receive( WP_REST_Request $request ) {
 		$payload = $request->get_json_params();
 		if ( ! is_array( $payload ) ) {
 			return new WP_Error( 'bad_request', 'Expected a JSON body.', [ 'status' => 400 ] );

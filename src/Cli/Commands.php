@@ -8,6 +8,7 @@
 namespace MailKite\Smtp\Cli;
 
 use MailKite\Smtp\Log\LogTable;
+use MailKite\Smtp\Log\Store;
 use MailKite\Smtp\Options;
 use WP_CLI;
 
@@ -113,13 +114,17 @@ final class Commands {
 	 * @param array<string, string> $assoc_args Flags.
 	 */
 	public function log( array $args, array $assoc_args ): void {
-		global $wpdb;
-
 		$limit = max( 1, (int) ( $assoc_args['limit'] ?? 20 ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom log table, CLI read.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, created_at, mail_to, subject, mailer, status, error FROM %i ORDER BY id DESC LIMIT %d', LogTable::name(), $limit ), ARRAY_A );
 
-		WP_CLI\Utils\format_items( 'table', (array) $rows, [ 'id', 'created_at', 'mail_to', 'subject', 'mailer', 'status', 'error' ] );
+		// Site mail only. A shell user with WP-CLI access is not automatically entitled to
+		// read another user's personal mailbox, so this goes through the same owner-scoped
+		// query as the admin screen instead of selecting the table directly.
+		$rows = array_map(
+			static fn( object $row ): array => (array) $row,
+			Store::site_messages( $limit )
+		);
+
+		WP_CLI\Utils\format_items( 'table', $rows, [ 'id', 'created_at', 'mail_to', 'subject', 'mailer', 'status', 'error' ] );
 	}
 
 	/**

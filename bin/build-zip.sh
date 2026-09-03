@@ -16,7 +16,7 @@ OUT="$ROOT/dist"
 STAGE="$OUT/$SLUG"
 
 # Everything the plugin needs at runtime, and nothing else.
-SHIP=( "$SLUG.php" readme.txt LICENSE uninstall.php src )
+SHIP=( "$SLUG.php" readme.txt LICENSE uninstall.php src assets )
 
 VERSION="$(grep -m1 '^ \* Version:' "$ROOT/$SLUG.php" | awk '{print $3}')"
 STABLE="$(grep -m1 '^Stable tag:' "$ROOT/readme.txt" | awk '{print $3}')"

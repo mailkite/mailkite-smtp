@@ -9,14 +9,16 @@ emails.
 
 ## Install
 
-Not on wp.org yet. Download the zip from the
-[latest release](https://github.com/mailkite/mailkite-smtp/releases/latest), then in
-WordPress: **Plugins → Add New → Upload Plugin**.
+On WordPress.org: [wordpress.org/plugins/mailkite-smtp](https://wordpress.org/plugins/mailkite-smtp/).
+In wp-admin: **Plugins → Add New**, search **MailKite SMTP**, Install, Activate.
 
 ```sh
 # or with WP-CLI
-wp plugin install https://github.com/mailkite/mailkite-smtp/releases/latest/download/mailkite-smtp.zip --activate
+wp plugin install mailkite-smtp --activate
 ```
+
+The zip from the [latest GitHub release](https://github.com/mailkite/mailkite-smtp/releases/latest)
+is the same build, for sites that install plugins by upload.
 
 Requires WordPress 6.2+ and PHP 8.1+. Setup guide:
 [mailkite.dev/docs/integrations/wordpress](https://mailkite.dev/docs/integrations/wordpress).

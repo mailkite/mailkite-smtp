@@ -1,10 +1,10 @@
 === MailKite SMTP – Multi-Provider SMTP with Failover, Email Logs & Inbound Email ===
-Contributors: bucabay
+Contributors: mailkite, bucabay
 Tags: smtp, email, email log, deliverability, wp mail
 Requires at least: 6.2
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,20 +12,20 @@ Reliable WordPress email: MailKite, SendGrid, Brevo, Mailgun or any SMTP — fre
 
 == Description ==
 
-WordPress sends email through PHP `mail()` by default — unauthenticated, often blocked, and invisible when it fails. MailKite SMTP replaces it with reliable delivery, a free email log, and features every other SMTP plugin charges for.
+WordPress sends email through PHP `mail()` by default — unauthenticated, often blocked, and invisible when it fails. MailKite SMTP replaces it with reliable delivery, a free email log, automatic failover, and inbound email.
 
 **Free forever. No Pro tier. No locked features. Open source.**
 
 = Send through any provider =
 
-* **MailKite** (recommended): free tier, ~2-minute setup, open/click tracking, and the only option with **inbound email**. Sign up at [mailkite.dev](https://mailkite.dev).
+* **MailKite** (recommended): free tier, ~2-minute setup, open/click tracking, and **inbound email**. Sign up at [mailkite.dev](https://mailkite.dev).
 * **SendGrid, Brevo, Mailgun** — bring your own API key.
 * **Any SMTP server** — host, port, TLS/SSL, credentials.
 * **Routing rules**: send WooCommerce receipts via one provider and newsletters via another, by subject or recipient.
 
 = Never lose an email =
 
-* **Automatic failover** — if the API provider fails, the email retries through your SMTP server or PHP mail. Other plugins sell this as a Pro feature; here it is free.
+* **Automatic failover** — if the API provider fails, the email retries through your SMTP server or PHP mail, free.
 * **Instant failure alerts** — email, Slack, Discord, or any webhook, the moment a send fails (rate-limited, no alert storms).
 * **Email log with resend and CSV export**, configurable retention, and one-click resend of failures.
 * **Weekly summary** — sent/failed counts, top errors, and DNS status in your inbox.
@@ -36,9 +36,9 @@ WordPress sends email through PHP `mail()` by default — unauthenticated, often
 * Stored credentials are **encrypted at rest** (AES-256-GCM keyed from your wp-config salts).
 * No telemetry. No external calls until you connect a provider.
 
-= Receive email in WordPress (unique) =
+= Receive email in WordPress =
 
-No other SMTP plugin can receive. Turn inbound on (one click — the webhook and its signature verification are installed on your MailKite domain automatically) and you get three things:
+Send email and receive it too. Turn inbound on (one click — the webhook and its signature verification are installed on your MailKite domain automatically) and you get three things:
 
 1. **Turn an email into a WordPress action.** Every message fires `do_action( 'mailkite_smtp_inbound', $message, $payload )`, so your plugins and theme can act on it: open a support ticket, attach a customer's reply to their WooCommerce order, post to a forum, hand it to an AI agent.
 2. **Nothing vanishes.** Your site sends from a no-reply address and people reply anyway; bounces and out-of-office notices come back too. Without inbound those are lost silently — with it they land in the Email Log next to the message they answer, and you can **reply from WordPress**, in-thread, as your own domain.
@@ -54,7 +54,25 @@ No other SMTP plugin can receive. Turn inbound on (one click — the webhook and
 
 = External services =
 
-Emails are delivered through the provider you select and connect: MailKite (api.mailkite.dev — [terms](https://mailkite.dev/terms), [privacy](https://mailkite.dev/privacy)), SendGrid, Brevo, or Mailgun, each using your own account and API key. No data is sent to any of them until you configure it. Optional failure alerts POST to the Slack/Discord/webhook URL you provide.
+This plugin does not contact any external service until you choose a mailer and enter its credentials. Out of the box, with the built-in PHP mailer or your own SMTP server, no data leaves your site to any third party.
+
+When you select an API-based mailer, the email you send — sender, recipients, subject, body, and any attachments — is transmitted to that provider at the moment the email is sent, because that provider is what delivers it. Each service, the host it contacts, and what is sent:
+
+* **MailKite** — host `api.mailkite.dev` (configurable; the plugin contacts whatever host is set as the API base). Used to deliver outbound email through your MailKite account, to report delivery events back into the Email Log, and — if you turn inbound on — to register a webhook so MailKite can deliver received email to your site. Sent when you send mail: the message and its attachments. Sent when you connect your account: your email address (to create an account) or an OAuth authorization, and the domain id you pick for inbound. Received from MailKite: inbound email addressed to your domain. [Terms of service](https://mailkite.dev/terms) · [Privacy policy](https://mailkite.dev/privacy)
+* **SendGrid** — host `api.sendgrid.com`. Used to deliver outbound email with your SendGrid API key. Sent when you send mail: the message and its attachments. [Terms of service](https://www.twilio.com/legal/tos) · [Privacy policy](https://www.twilio.com/legal/privacy)
+* **Brevo** — host `api.brevo.com`. Used to deliver outbound email with your Brevo API key. Sent when you send mail: the message and its attachments. [Terms of use](https://www.brevo.com/legal/termsofuse/) · [Privacy policy](https://www.brevo.com/legal/privacypolicy/)
+* **Mailgun** — host `api.mailgun.net`, or `api.eu.mailgun.net` when you select the EU region. Used to deliver outbound email with your Mailgun API key. Sent when you send mail: the message and its attachments. [Terms of service](https://www.mailgun.com/legal/terms/) · [Privacy policy](https://www.mailgun.com/legal/privacy-policy/)
+* **Your own SMTP server** — the host, port, and credentials you configure. Used to deliver outbound email. Sent when you send mail: the message and its attachments. This is your own or your host's server; no third-party terms apply.
+
+= Failure alerts (optional, off unless you configure them) =
+
+If you enter an alert webhook URL, the plugin sends a notification to that URL, and only when an email fails to send. What is sent: your site's hostname, the failed message's subject line, and the error text reported by the mailer. The message body is never included, and recipients are not sent as a field — though a provider's error text can itself quote an address it rejected. The URL is yours to choose, so the receiving service is whichever one you point it at — commonly:
+
+* **Slack** — host `hooks.slack.com`, when you paste a Slack incoming-webhook URL. [Terms of service](https://slack.com/terms-of-service) · [Privacy policy](https://slack.com/trust/privacy/privacy-policy)
+* **Discord** — host `discord.com`, when you paste a Discord webhook URL. [Terms of service](https://discord.com/terms) · [Privacy policy](https://discord.com/privacy)
+* **Any other endpoint** you supply, including one on your own infrastructure, which receives the same JSON payload.
+
+Leaving the alert webhook field empty means no request is ever made.
 
 == Frequently Asked Questions ==
 
@@ -86,6 +104,19 @@ Yes. Received messages get a Reply action in the Email Log. The reply goes out a
 4. Domain Health — SPF/DMARC checks with weekly drift alerts.
 
 == Changelog ==
+
+= 0.4.2 =
+* The REST email-log endpoint returns site mail only. It previously selected the log table directly and so could return metadata — recipient, sender, subject — for mail owned by a user's personal mailbox, which the admin screen and the CSV export already excluded.
+* The same site-mail restriction now applies to the WP-CLI log listing, the Site Health failure count and the weekly summary digest.
+* Every read of the log tables goes through the log store, where ownership is part of the query, so no caller can drift from the restriction again.
+
+= 0.4.1 =
+* The inbound webhook route now authenticates in its `permission_callback` rather than inside the handler, so an unauthenticated request is rejected before any handler code runs.
+* Settings input is sanitized field by field as it arrives, with the function appropriate to each field's type, in addition to the existing validation before storage.
+* Imported settings JSON is sanitized after decoding — `json_decode()` parses but does not clean.
+* The OAuth connect callback carries a WordPress nonce through the `state` round-trip and verifies it, alongside the existing single-use, user-bound state transient.
+* Every REST route states its capability check inline.
+* Readme documents each external service's host, what is sent and when, and its terms and privacy links — including the optional failure-alert webhooks.
 
 = 0.4.0 =
 * Received mail is now stored in WordPress, so it stays readable after MailKite's retention window ends.

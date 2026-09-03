@@ -73,8 +73,9 @@ All phases built and verified on WordPress Playground except the items in
   API (not in `sdks/spec/api.json` yet).
 
 ## Deferred — needs Gabe / external accounts
-- [ ] **wp.org submission** (locks slug; needs `bucabay` wp.org account): upload zip at
-      wordpress.org/plugins/developers/add/ after a real-mail smoke test
+- [x] **wp.org submission** — **approved 2026-09-02** after three review rounds
+      (see WPORG-REVIEW.md). Slug `mailkite-smtp` locked; SVN commit access granted to
+      `mailkite`. First SVN commit of 0.4.2 still to do.
 - [x] **Real-transport smoke test**: live MailKite send confirmed working
       (Gabe, 2026-08-02). Still nice-to-have: one BYO-provider send and
       `wp mailkite` on a real wp-cli install — not launch gates

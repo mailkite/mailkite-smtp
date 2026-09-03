@@ -26,6 +26,7 @@ final class Connect {
 	private const AFFILIATE_REF = 'xmbf3bd0'; // MailKite's own attribution code for the plugin channel.
 	private const CHANNEL       = 'wordpress-plugin';
 	private const STATE_KEY     = 'mailkite_smtp_oauth_state'; // transient: state → {verifier, client_id, redirect_uri}.
+	private const OAUTH_NONCE   = 'mailkite_smtp_oauth_cb';   // nonce action carried through the OAuth `state` round-trip.
 	private const STATUS_KEY    = 'mailkite_smtp_me';          // transient cache of GET /v1/me.
 
 	/**
@@ -132,7 +133,9 @@ final class Connect {
 
 		$verifier  = wp_generate_password( 64, false );
 		$challenge = rtrim( strtr( base64_encode( hash( 'sha256', $verifier, true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- PKCE S256 per RFC 7636.
-		$state     = wp_generate_password( 32, false );
+		// The OAuth `state` carries a WordPress nonce so the callback can verify the
+		// request's origin with wp_verify_nonce(), on top of the single-use transient.
+		$state = wp_create_nonce( self::OAUTH_NONCE ) . '.' . wp_generate_password( 32, false );
 
 		set_transient(
 			self::STATE_KEY,
@@ -167,17 +170,25 @@ final class Connect {
 	 * fetch the account API key with the access token, store it.
 	 */
 	public function handle_oauth_cb(): void {
-		// No WP nonce here by design: the OAuth `state` value (single-use transient,
-		// bound to the initiating admin user) is the CSRF protection for this leg.
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'mailkite-smtp' ) );
+		}
+
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+
+		// The provider redirects back with the `state` we sent, whose first segment is a
+		// WordPress nonce — verifying it here proves the request originated from the
+		// connect button in this admin, not from a third-party page.
+		$nonce = strtok( $state, '.' );
+		if ( ! wp_verify_nonce( (string) $nonce, self::OAUTH_NONCE ) ) {
+			delete_transient( self::STATE_KEY );
+			$this->redirect( 'oauth_failed' );
 		}
 
 		$stored = get_transient( self::STATE_KEY );
 		delete_transient( self::STATE_KEY ); // Single use, success or not.
 
-		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- state IS the CSRF token, checked below.
-		$code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$code = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '';
 
 		if ( ! is_array( $stored ) || '' === $code || '' === $state
 			|| ! hash_equals( (string) $stored['state'], $state )
