@@ -12,6 +12,7 @@
 | 3 | 2026-08-29 | `R mailkite-smtp/mailkite/11Aug26/T5 29Aug26/4.2` (P0TDX350970HGN) | Fixed in 0.4.2, uploaded after 2026-08-30 |
 | 4 | 2026-09-02 | — | **Approved.** See §Approved below |
 | 5 | 2026-09-03 | r3678823 | **Published.** First SVN commit: trunk + tags/0.4.2 + assets |
+| 6 | 2026-09-07 | r3685276 | Assets only: icon + banner redrawn from the real brand mark (`bin/gen-wporg-assets.mjs`) |
 
 Round-2 email: MailKite message `msg_8ab7e2ae6c3b4422900228795249c484`,
 thread `<010f01a00300dbcb-c421f2c2-799f-4ddc-8d1d-77d9c6c96502-000000@us-east-2.amazonses.com>`.
@@ -288,6 +289,22 @@ What the email grants:
 
 Only the *hosting request* was approved. The public page is empty until code is
 committed to SVN — **wp.org will not upload it for us**; SVN is the only path.
+There is no web UI for assets, and the directory only repoints its `?rev=` URLs
+on a cron, so the listing keeps showing the old art for ~15 minutes after commit.
+
+### Regenerating the icon and banner
+
+`bin/gen-wporg-assets.mjs` renders all four PNGs from the canonical MailKite mark
+(the two-tone kite with its webhook tether, `website/public/favicon.svg`) so the
+listing never drifts from the brand. It renders with `sharp`, which the script
+borrows from the website workspace since this plugin has no JS dependencies:
+
+```bash
+cd ~/code/mailkite/mailkite-smtp
+node bin/gen-wporg-assets.mjs
+cp assets-wporg/*.png ~/code/mailkite/mailkite-smtp-svn/assets/
+```
+
 
 ### Publishing 0.4.2 to SVN (first release)
 
