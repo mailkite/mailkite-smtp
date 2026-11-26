@@ -1,6 +1,6 @@
 # WP.org Review — Continuation Notes
 
-> Status: **PUBLISHED** — 0.4.2 committed to SVN as r3678823 on 2026-09-03 (trunk, tags/0.4.2, assets). Listing: <https://wordpress.org/plugins/mailkite-smtp/> · Last updated 2026-09-03
+> Status: **PUBLISHED** — 0.4.3 committed to SVN as **r3827981** on 2026-11-26 (trunk + tags/0.4.3): tested with WordPress 7.2, `Tested up to: 7.2`. Previous release 0.4.2 (r3678823, 2026-09-03). Listing: <https://wordpress.org/plugins/mailkite-smtp/> · Last updated 2026-11-26
 > Repo: `~/code/mailkite/mailkite-smtp`
 
 ## History
@@ -13,7 +13,7 @@
 | 4 | 2026-09-02 | — | **Approved.** See §Approved below |
 | 5 | 2026-09-03 | r3678823 | **Published.** First SVN commit: trunk + tags/0.4.2 + assets |
 | 6 | 2026-09-07 | r3685276 | Assets only: icon + banner redrawn from the real brand mark (`bin/gen-wporg-assets.mjs`) |
-| 7 | 2026-11-26 | — | **0.4.3**: WordPress 7.2 compatibility. No code changes; `Tested up to: 7.2`. See §Round 7 |
+| 7 | 2026-11-26 | r3827981 | **0.4.3 published**: WordPress 7.2 compatibility. No code changes; `Tested up to: 7.2`. See §Round 7 |
 
 Round-2 email: MailKite message `msg_8ab7e2ae6c3b4422900228795249c484`,
 thread `<010f01a00300dbcb-c421f2c2-799f-4ddc-8d1d-77d9c6c96502-000000@us-east-2.amazonses.com>`.
