@@ -13,6 +13,7 @@
 | 4 | 2026-09-02 | — | **Approved.** See §Approved below |
 | 5 | 2026-09-03 | r3678823 | **Published.** First SVN commit: trunk + tags/0.4.2 + assets |
 | 6 | 2026-09-07 | r3685276 | Assets only: icon + banner redrawn from the real brand mark (`bin/gen-wporg-assets.mjs`) |
+| 7 | 2026-11-26 | — | **0.4.3**: WordPress 7.2 compatibility. No code changes; `Tested up to: 7.2`. See §Round 7 |
 
 Round-2 email: MailKite message `msg_8ab7e2ae6c3b4422900228795249c484`,
 thread `<010f01a00300dbcb-c421f2c2-799f-4ddc-8d1d-77d9c6c96502-000000@us-east-2.amazonses.com>`.
@@ -362,6 +363,73 @@ Reference links from the email:
 - Plugin assets: <https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/>
 - Guidelines: <https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/>
 
+
+## Round 7 — WordPress 7.2 readiness (0.4.3, 2026-11-26)
+
+Trigger: the Release Squad email "WordPress 7.2 is imminent! Are your plugins ready,
+mailkite?" (2026-11-25 22:39 UTC, via MailKite to `gabe@mailkite.dev`, from
+`plugins@wordpress.org`). 7.2 ships **2026-12-08**; plugins more than three majors
+behind get a warning on their listing. The listing's only plugin is `mailkite-smtp`
+(`mailkite-mailboxes` is not on WordPress.org).
+
+### Was any code affected? No.
+
+Each 7.2 developer note was checked against the code:
+
+| 7.2 change | Affects this plugin? |
+|---|---|
+| Client-side media processing | No — it handles no uploads and never touches the media library. Attachments are URLs from MailKite, not local files. |
+| `@wordpress/components` SCSS migration | No — the admin UI is native PHP; there is no React and no block. |
+| Abilities API | Not used. |
+| REST: revision/autosave meta, comment `status` array, `rest_allowed_cors_methods` | Not used. The plugin registers four `manage_options` routes and one token/HMAC webhook; it reads no revision or comment data, sets no CORS header and only uses `status` as its own log-row field. |
+| Inline SVG admin icons | Handled by core. `dashicons-email-alt` has a `core-admin` mapping, so the menu icon now renders as an SVG — confirmed in the rendered menu markup. No plugin CSS targets core icons (the plugin ships no CSS file). |
+| Interactivity API, editor components, jQuery 4 prep | No — the only JS is ~50 lines of vanilla DOM (`assets/js/admin.js`); jQuery is never enqueued. |
+| PHP 8.6 | No affected API: no `spl_object_hash()`, no custom stream wrapper, no GD/image calls, no `font/sfnt` comparison. |
+
+`Tested up to:` goes from 7.1 to **7.2**. There is no behavioural change, so the
+release is a patch: **0.4.3**. Republishing onto an existing, approved plugin needs
+no review resubmission — it is an SVN commit (`trunk/` + `tags/0.4.3/`).
+
+### Verification (WordPress 7.2-RC3)
+
+Two clean installs driven by wp-cli 2.12, `WP_DEBUG` + `WP_DEBUG_LOG` on, one on
+**PHP 8.5.7** and one on **PHP 8.6.0** (both freshly installed WordPress 7.2-RC3,
+MySQL 9.5, pretty permalinks so the REST routes are reachable at `/wp-json/…`):
+
+- **Plugin Check 2.2.0**, `--categories=general,plugin_repo,security,performance`
+  → **"No errors found."** on both installs (it also runs the default category set).
+- **Every admin screen**: Settings, Email Log, Inbound, Domain Health, Send Test and
+  the plugin's Site Health section all return 200 with zero `Fatal error` / `Warning`
+  / `Notice` / `Deprecated` strings in the HTML.
+- **REST**: `GET /mailkite-smtp/v1/logs` → 401 unauthenticated, 200 for an
+  administrator (returns site mail only, the round-3 fix still holds).
+- **Inbound webhook**: correctly signed request → 200 and the row lands in the log;
+  no token → 403; wrong token → 403; missing signature with a signing secret set → 403.
+- **WP-CLI**: `wp mailkite status`, `wp mailkite log` and `wp mailkite purge` all run.
+- **Scheduled jobs**: `mailkite_smtp_health_check`, `mailkite_smtp_weekly_summary`
+  and `mailkite_smtp_purge_logs` run without error.
+- **`debug.log`**: **zero** lines originating in `wp-content/plugins/mailkite-smtp`
+  on both installs. The only entries are wp-cli's own phar (`spl_object_hash()` and
+  `Colors.php` deprecations on PHP 8.6 — upstream, not this plugin) and the harness's
+  `wp_add_privacy_policy_content` notice from re-firing `admin_init`.
+- `composer lint` (PHPCS/WPCS) 7/7 and `composer stan` (PHPStan level 6) → no errors.
+
+Artifact: `dist/mailkite-smtp.zip` v0.4.3, 40 files.
+
+### Release steps (0.4.3)
+
+```sh
+cd ~/code/mailkite/mailkite-smtp
+bin/build-zip.sh                                   # 0.4.3, 40 files
+cd ~/code/mailkite/mailkite-smtp-svn
+rsync -a --delete ../mailkite-smtp/dist/mailkite-smtp/ trunk/
+svn add --force trunk
+svn cp trunk tags/0.4.3
+svn ci -m "Release 0.4.3 — tested with WordPress 7.2" --username mailkite
+```
+
+`Tested up to` must be in the **stable tag's** readme, which is what wp.org serves —
+`tags/0.4.3/` carries it (a trunk-only readme edit would not change the listing).
 
 ## Useful commands
 

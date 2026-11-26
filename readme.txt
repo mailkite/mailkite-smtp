@@ -2,9 +2,9 @@
 Contributors: mailkite, bucabay
 Tags: smtp, email, email log, deliverability, wp mail
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.2
+Stable tag: 0.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,11 @@ Yes. Received messages get a Reply action in the Email Log. The reply goes out a
 4. Domain Health — SPF/DMARC checks with weekly drift alerts.
 
 == Changelog ==
+
+= 0.4.3 =
+* Tested with WordPress 7.2 and PHP 8.6 — support for WordPress 7.2 is now declared.
+* Settings, Email Log, Inbound, Domain Health and Send Test, both REST routes, the WP-CLI commands and the scheduled jobs were run on 7.2 with `WP_DEBUG` enabled, with no notices from this plugin.
+* Plugin Check (general, plugin repo, security, performance) reports no errors on 7.2. No compatibility changes were needed.
 
 = 0.4.2 =
 * The REST email-log endpoint returns site mail only. It previously selected the log table directly and so could return metadata — recipient, sender, subject — for mail owned by a user's personal mailbox, which the admin screen and the CSV export already excluded.
