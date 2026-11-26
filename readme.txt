@@ -1,10 +1,10 @@
 === MailKite SMTP – Multi-Provider SMTP with Failover, Email Logs & Inbound Email ===
 Contributors: mailkite, bucabay
-Tags: smtp, email, email log, deliverability, wp mail
+Tags: smtp, email log, inbound email, email delivery, email debugging
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.3
+Stable tag: 0.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,12 +23,18 @@ WordPress sends email through PHP `mail()` by default — unauthenticated, often
 * **Any SMTP server** — host, port, TLS/SSL, credentials.
 * **Routing rules**: send WooCommerce receipts via one provider and newsletters via another, by subject or recipient.
 
-= Never lose an email =
+= Email log, failover and alerts =
 
 * **Automatic failover** — if the API provider fails, the email retries through your SMTP server or PHP mail, free.
 * **Instant failure alerts** — email, Slack, Discord, or any webhook, the moment a send fails (rate-limited, no alert storms).
 * **Email log with resend and CSV export**, configurable retention, and one-click resend of failures.
 * **Weekly summary** — sent/failed counts, top errors, and DNS status in your inbox.
+
+= Email testing and debugging =
+
+* **Test before you ship.** The Send Test tab sends through whatever you have configured and shows the result immediately.
+* **The exact error, not "could not send".** A `550 5.1.1` rejection, an expired API key and a provider throttle all look different in the Email Log, so you can tell which one you have.
+* **Site Health** runs the same checks from Tools → Site Health, and `wp mailkite test you@example.com` does it from the command line.
 
 = Private by design =
 
@@ -74,6 +80,17 @@ If you enter an alert webhook URL, the plugin sends a notification to that URL, 
 
 Leaving the alert webhook field empty means no request is ever made.
 
+== Installation ==
+
+1. In wp-admin go to **Plugins → Add New** and search for "MailKite SMTP", "SMTP", "email log" or "inbound email".
+2. Click **Install Now**, then **Activate**.
+3. Open **MailKite SMTP** in the sidebar. Create a free MailKite account in one click, connect an existing one, or paste a SendGrid, Brevo or Mailgun key — or pick **Other SMTP server** and enter your host, port and credentials.
+4. Press **Send Test Email**, then open the **Email Log** to confirm it went out.
+
+**Manually:** download the zip, then **Plugins → Add New → Upload Plugin**. With WP-CLI: `wp plugin install mailkite-smtp --activate`.
+
+Nothing leaves your site until you choose a mailer and enter its credentials. With the built-in PHP mailer or your own SMTP server, no third party is contacted at all.
+
 == Frequently Asked Questions ==
 
 = Is this plugin really free? =
@@ -96,14 +113,31 @@ Open the Inbound tab, pick your domain, and press "Turn on inbound" — the plug
 
 Yes. Received messages get a Reply action in the Email Log. The reply goes out as the address the message was delivered to — your own verified domain, never a spoofed sender — and it threads correctly, so the conversation stays together in the recipient's mail client. Both halves show under Conversation on the message.
 
+= How do I log every email WordPress sends? =
+
+Logging is on by default and free. Every message appears in the Email Log with its status, the mailer that sent it, and the provider's own error text when it failed. Password-reset and verification bodies are redacted unless you turn that off, older entries are purged after the retention window you choose, and any message can be resent or exported to CSV.
+
+= How do I test my SMTP settings? =
+
+Settings → **Send Test**, or `wp mailkite test you@example.com`, or Tools → Site Health. A failure reports the provider's error rather than a generic "could not send", and the same message is in the Email Log.
+
+= How can I support the plugin? =
+
+A short review on [WordPress.org](https://wordpress.org/support/plugin/mailkite-smtp/reviews/#new-post) is the most useful thing you can do — it helps other people find the plugin. Bug reports and feature requests go to the [support forum](https://wordpress.org/support/plugin/mailkite-smtp/).
+
 == Screenshots ==
 
-1. Settings — choose your mailer; only the relevant section is shown.
-2. Email log with statuses, failure reasons, redaction, and resend.
-3. Inbound email webhook configuration.
-4. Domain Health — SPF/DMARC checks with weekly drift alerts.
+1. Settings — send through MailKite, SendGrid, Brevo, Mailgun or any SMTP server.
+2. Email log — every email WordPress sends, with its status, error and a one-click resend.
+3. Inbound email — receive mail in WordPress; the webhook and its signature verification are set up for you.
+4. Domain Health — SPF and DMARC checks, re-checked weekly, with an alert when a record disappears.
 
 == Changelog ==
+
+= 0.4.4 =
+* Settings: a line linking to the WordPress.org review page, for anyone the plugin has saved time.
+* The directory listing now carries a screenshot of each screen, an Installation section, and FAQ answers for logging, testing and supporting the plugin.
+* Search tags now name what people search for: SMTP, email log, inbound email, email delivery, email debugging.
 
 = 0.4.3 =
 * Tested with WordPress 7.2 and PHP 8.6 — support for WordPress 7.2 is now declared.

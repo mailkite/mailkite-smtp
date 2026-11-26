@@ -904,6 +904,12 @@ final class Menu {
 				<button type="submit" class="button"><?php esc_html_e( 'Import JSON', 'mailkite-smtp' ); ?></button>
 			</form>
 		</div>
+
+		<p class="description" style="margin-top:1.5em">
+			<?php esc_html_e( 'If MailKite SMTP saves you time,', 'mailkite-smtp' ); ?>
+			<a href="<?php echo esc_url( 'https://wordpress.org/support/plugin/mailkite-smtp/reviews/#new-post' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'a short review on WordPress.org', 'mailkite-smtp' ); ?></a>
+			<?php esc_html_e( 'helps other people find it.', 'mailkite-smtp' ); ?>
+		</p>
 		<?php
 	}
 
