@@ -1,6 +1,6 @@
 # WP.org Review — Continuation Notes
 
-> Status: **PUBLISHED** — 0.4.3 committed to SVN as **r3827981** on 2026-11-26 (trunk + tags/0.4.3): tested with WordPress 7.2, `Tested up to: 7.2`. Previous release 0.4.2 (r3678823, 2026-09-03). Listing: <https://wordpress.org/plugins/mailkite-smtp/> · Last updated 2026-11-26
+> Status: **PUBLISHED** — 0.4.4 committed to SVN as **r3828071** on 2026-11-26 (trunk + tags/0.4.4 + four screenshots): directory visibility work. Previous: 0.4.3 (r3827981, WordPress 7.2), 0.4.2 (r3678823, 2026-09-03). Listing: <https://wordpress.org/plugins/mailkite-smtp/> · Last updated 2026-11-26
 > Repo: `~/code/mailkite/mailkite-smtp`
 
 ## History
@@ -14,6 +14,7 @@
 | 5 | 2026-09-03 | r3678823 | **Published.** First SVN commit: trunk + tags/0.4.2 + assets |
 | 6 | 2026-09-07 | r3685276 | Assets only: icon + banner redrawn from the real brand mark (`bin/gen-wporg-assets.mjs`) |
 | 7 | 2026-11-26 | r3827981 | **0.4.3 published**: WordPress 7.2 compatibility. No code changes; `Tested up to: 7.2`. See §Round 7 |
+| 8 | 2026-11-26 | r3828071 | **0.4.4 published**: directory visibility — screenshots, Installation + FAQ, keyword tags, review link. See §Round 8 |
 
 Round-2 email: MailKite message `msg_8ab7e2ae6c3b4422900228795249c484`,
 thread `<010f01a00300dbcb-c421f2c2-799f-4ddc-8d1d-77d9c6c96502-000000@us-east-2.amazonses.com>`.
@@ -430,6 +431,64 @@ svn ci -m "Release 0.4.3 — tested with WordPress 7.2" --username mailkite
 
 `Tested up to` must be in the **stable tag's** readme, which is what wp.org serves —
 `tags/0.4.3/` carries it (a trunk-only readme edit would not change the listing).
+
+## Round 8 — directory visibility (0.4.4, 2026-11-26)
+
+The plugin converts the little traffic it gets (3 real signups from ~12 directory
+visits) but is invisible in directory search. Measured against the directory's own
+query API on 2026-11-26, `mailkite-smtp` ranked:
+
+| Query | Results | Our rank |
+|---|---|---|
+| `inbound email` | 280 | **21** |
+| `smtp failover` | 34 | **20** |
+| `inbound email wordpress` | 274 | 41 |
+| `multi provider smtp` | 242 | 50 |
+| `smtp`, `email log`, `wp mail`, `email api`, `email delivery`, `sendgrid`, `mailgun` | 296–10,000 | not in the top 100 |
+
+With `active_installs: 0` (under 10) the broad terms are unwinnable — the top 100 of
+`smtp` is entirely plugins with thousands of installs. The only surface a zero-install
+plugin can own is the long tail, and the readme was not naming it: tags stopped at
+`smtp, email, email log, deliverability, wp mail`.
+
+### What shipped in 0.4.4
+
+- **Tags** → `smtp, email log, inbound email, email delivery, email debugging`. Tag
+  pages are separate indexed listings and most of these are nearly empty:
+  `inbound-email` had **1** plugin, `email-debugging` **1**, `email-delivery` **1**
+  (checked 2026-11-26). Each now lists us second instead of not at all, and the tag
+  terms feed the search index for the queries above.
+- **Screenshots** — the readme had four captions and no images, so the listing had no
+  Screenshots tab at all. Captured from a real WordPress 7.2-RC3 install (Settings,
+  Email Log with sent/failed/inbound rows, Inbound in its connected state, Domain
+  Health with live SPF/DMARC passes) at 1200×900 @2x, uploaded as
+  `assets/screenshot-1..4.png`. Sources kept in `assets-wporg/`.
+- **Installation section** — none existed. It now names the plugin in the ways people
+  search for it ("MailKite SMTP", "SMTP", "email log", "inbound email") and mentions
+  WP-CLI.
+- **FAQ** — added "How do I log every email WordPress sends?", "How do I test my SMTP
+  settings?" and "How can I support the plugin?" (the review ask, worded as help
+  rather than a trade).
+- **Settings screen** — one line under Backup & migrate linking to the review page.
+  That is the only review lever available at this install count; there is no incentive
+  and no gating.
+
+### Verification
+
+- `php -l`, PHPCS/WPCS (7/7) and PHPStan level 6 clean.
+- Plugin Check 2.2.0 on WordPress 7.2-RC3, PHP 8.6: **no errors**.
+- Settings screen renders the new line, no PHP notices.
+- After the SVN commit the directory API reports `version 0.4.4`, `tested 7.2`, the
+  five new tags, and a `screenshots` section with four `ps.w.org` images
+  (`?rev=3828071`). The public HTML page is cached and catches up on the directory's
+  own cron.
+
+### What to watch
+
+- Re-run the rank table above after the directory reindexes; `inbound email` moving
+  into the top 10 is the realistic first win.
+- `active_installs` is the actual ceiling. Reviews and installs compound; nothing here
+  substitutes for them.
 
 ## Useful commands
 
