@@ -302,9 +302,9 @@ final class Menu {
 		header( 'Content-Disposition: attachment; filename=mailkite-smtp-log-' . gmdate( 'Ymd-His' ) . '.csv' );
 
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming CSV response.
-		fputcsv( $out, [ 'created_at_utc', 'to', 'from', 'subject', 'mailer', 'direction', 'status', 'error' ] );
+		fputcsv( $out, [ 'created_at_utc', 'to', 'from', 'subject', 'mailer', 'direction', 'status', 'error' ], ',', '"', '' );
 		foreach ( (array) $rows as $row ) {
-			fputcsv( $out, array_values( $row ) );
+			fputcsv( $out, array_values( $row ), ',', '"', '' );
 		}
 		exit;
 	}
